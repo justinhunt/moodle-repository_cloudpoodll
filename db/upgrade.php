@@ -35,5 +35,13 @@ function xmldb_repository_cloudpoodll_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026101600, 'repository', 'cloudpoodll');
     }
 
+    if ($oldversion < 2026110500) {
+        // OpenAI shuts off GPT Image 1.5 on 1 December 2026. Move sites that chose it to the default.
+        if (get_config('cloudpoodll', 'openaieditmodel') === 'gpt-image-1.5') {
+            set_config('openaieditmodel', 'gpt-image-2.5-flare', 'cloudpoodll');
+        }
+        upgrade_plugin_savepoint(true, 2026110500, 'repository', 'cloudpoodll');
+    }
+
     return true;
 }

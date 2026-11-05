@@ -139,4 +139,4 @@ $string['recordingtimeout'] = 'The recording is taking too long to convert. Plea
 $string['geminieditmodel'] = 'Gemini image editing model';
 $string['geminieditmodel_help'] = 'The Gemini (Nano Banana) model used when editing images with the Gemini AI provider.';
 $string['openaieditmodel'] = 'OpenAI image editing model';
-$string['openaieditmodel_help'] = 'The GPT Image model used when editing images with the OpenAI AI provider. Editing from a text prompt needs GPT Image 2 or later, so choosing GPT Image 1.5 turns image editing off. Image generation still uses the model set on the OpenAI provider.';
+$string['openaieditmodel_help'] = 'The GPT Image model used when editing images with the OpenAI AI provider. Image generation still uses the model set on the OpenAI provider.';

@@ -194,7 +194,6 @@ class repository_cloudpoodll extends repository
         $openaimodels = [
             'gpt-image-2.5-flare' => 'GPT Image 2.5 Flare (gpt-image-2.5-flare)',
             'gpt-image-2.5-sunburst' => 'GPT Image 2.5 Sunburst (gpt-image-2.5-sunburst)',
-            'gpt-image-1.5' => 'GPT Image 1.5 (gpt-image-1.5)',
         ];
         $mform->addElement('select', 'openaieditmodel', get_string('openaieditmodel', constants::M_COMPONENT), $openaimodels);
         $mform->setType('openaieditmodel', PARAM_TEXT);
