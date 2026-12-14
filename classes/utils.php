@@ -164,7 +164,8 @@ class utils {
             'password' => $apisecret,
             'service' => 'cloud_poodll',
         ];
-        $tokenresponse = self::curl_fetch($tokenurl, $postdata);
+        // Posted, so the secret is not part of the address and does not end up in server logs.
+        $tokenresponse = self::curl_fetch($tokenurl, $postdata, true);
         if ($tokenresponse) {
             $respobject = json_decode($tokenresponse);
             if ($respobject && property_exists($respobject, 'token')) {

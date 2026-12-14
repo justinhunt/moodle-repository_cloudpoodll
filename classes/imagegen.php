@@ -143,7 +143,7 @@ class imagegen {
         $params = $this->prepare_generate_image_payload(($prompt));
         if ($params) {
             $url = utils::get_cloud_poodll_server() . "/webservice/rest/server.php";
-            $resp = utils::curl_fetch($url, $params);
+            $resp = utils::curl_fetch($url, $params, true);
             $base64data = $this->process_generate_image_response($resp);
             if ($base64data) {
                 // Generate draft file.
@@ -315,6 +315,9 @@ class imagegen {
      * @return string|null
      */
     public function process_generate_image_response($resp) {
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+
         $respobj = json_decode($resp);
         $ret = new \stdClass();
         if (isset($respobj->returnCode)) {
@@ -328,8 +331,8 @@ class imagegen {
         if ($ret && $ret->success) {
             if (isset($ret->payload[0]->url)) {
                 $url = $ret->payload[0]->url;
-                $rawdata = file_get_contents($url);
-                if ($rawdata !== false) {
+                $rawdata = download_file_content($url);
+                if (!empty($rawdata)) {
                     $smallerdata = $this->make_image_smaller($rawdata);
                     $base64data = base64_encode($smallerdata);
                     return $base64data;

@@ -161,6 +161,8 @@ class repository_cloudpoodll extends repository {
         parent::type_config_form($mform, $classname);
 
         $actionclass = \core_ai\aiactions\generate_image::class;
+        $options = [];
+        $plugins = [];
         if (class_exists(\core_ai\manager::class)) {
             $manager = \core\di::get(\core_ai\manager::class);
             $allproviders = $manager->get_providers_for_actions([$actionclass], true);
@@ -169,9 +171,11 @@ class repository_cloudpoodll extends repository {
                     if ($CFG->branch < 500) {
                         // Moodle 4.5 has no provider instances, so the provider is known by its plugin name.
                         $options[$aiprovider->get_name()] = get_string('pluginname', $aiprovider->get_name());
+                        $plugins[$aiprovider->get_name()] = $aiprovider->get_name();
                     } else {
                         $aiproviderrecord = $aiprovider->to_record();
                         $options[$aiproviderrecord->id] = $aiproviderrecord->name;
+                        $plugins[$aiproviderrecord->id] = $aiprovider->get_name();
                     }
                 }
             }
@@ -207,31 +211,40 @@ class repository_cloudpoodll extends repository {
         $mform->setDefault('openaieditmodel', 'gpt-image-2.5-flare');
         $mform->addHelpButton('openaieditmodel', 'openaieditmodel', constants::M_COMPONENT);
 
+        // Show each editing model only when a provider that uses it is chosen.
+        foreach (array_keys($options) as $option) {
+            $plugin = $plugins[$option] ?? '';
+            if (strpos($plugin, 'gemini') === false) {
+                $mform->hideIf('geminieditmodel', 'apiprovider', 'eq', $option);
+            }
+            // OpenAI image editing needs Moodle 5.0.
+            if (strpos($plugin, 'openai') === false || $CFG->branch < 500) {
+                $mform->hideIf('openaieditmodel', 'apiprovider', 'eq', $option);
+            }
+        }
+
+        // The Poodll settings are always shown, because the recorders use them whatever makes the images.
         // API User.
         $mform->addElement('text', 'apiuser', get_string('apiuser', constants::M_COMPONENT));
         $mform->setType('apiuser', PARAM_TEXT);
         $mform->addHelpButton('apiuser', 'apiuser', constants::M_COMPONENT);
-        $mform->hideIf('apiuser', 'apiprovider', 'neq', constants::CLOUDPOODLL_OPTION);
 
         // API Secret.
         $mform->addElement('text', 'apisecret', get_string('apisecret', constants::M_COMPONENT));
         $mform->setType('apisecret', PARAM_TEXT);
         $mform->addHelpButton('apisecret', 'apisecret', constants::M_COMPONENT);
-        $mform->hideIf('apisecret', 'apiprovider', 'neq', constants::CLOUDPOODLL_OPTION);
 
         // Cloud Poodll Server.
         $mform->addElement('text', 'cloudpoodllserver', get_string('cloudpoodllserver', constants::M_COMPONENT));
         $mform->setType('cloudpoodllserver', PARAM_URL);
         $mform->setDefault('cloudpoodllserver', 'https://cloud.poodll.com');
         $mform->addHelpButton('cloudpoodllserver', 'cloudpoodllserver', constants::M_COMPONENT);
-        $mform->hideIf('cloudpoodllserver', 'apiprovider', 'neq', constants::CLOUDPOODLL_OPTION);
 
         // AWS Region.
         $regions = utils::get_region_options();
         $mform->addElement('select', 'awsregion', get_string('awsregion', constants::M_COMPONENT), $regions);
         $mform->setDefault('awsregion', 'useast1');
         $mform->addHelpButton('awsregion', 'awsregion', constants::M_COMPONENT);
-        $mform->hideIf('awsregion', 'apiprovider', 'neq', constants::CLOUDPOODLL_OPTION);
     }
 
     /**

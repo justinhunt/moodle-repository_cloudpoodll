@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['apiprovider'] = 'API provider';
-$string['apiprovider_help'] = 'Choose which API provider generates and edits images.';
+$string['apiprovider_help'] = 'Choose which API provider generates and edits images. Audio and video recording always use Poodll, so enter your Poodll API user and secret whichever you choose.';
 $string['apisecret'] = 'Poodll API Secret';
 $string['apisecret_help'] = 'The Poodll API secret. See <a href="https://support.poodll.com/support/solutions/articles/19000083076-cloud-poodll-api-secret">here</a> for more details.';
 $string['apiuser'] = 'Poodll API User';
@@ -167,6 +167,7 @@ $string['privacy:metadata:cloudpoodll'] = 'Image prompts, images and recordings 
 $string['privacy:metadata:cloudpoodll:media'] = 'Images to edit, and audio and video recordings to convert.';
 $string['privacy:metadata:cloudpoodll:owner'] = 'A hash of the username, used to identify who made the request.';
 $string['privacy:metadata:cloudpoodll:prompt'] = 'The text prompt used to generate or edit an image.';
+$string['privacy:metadata:core_ai'] = 'If a Moodle AI provider is chosen, image prompts and images to edit are sent to it through the AI subsystem.';
 $string['promptplaceholder'] = 'Enter an image description.';
 $string['promptplaceholdercanedit'] = 'Enter an image description (generate) or describe changes to the selected image (modify).';
 $string['provider:cloudpoodll'] = 'Cloud poodll';

@@ -36,7 +36,7 @@ class provider implements
     \core_privacy\local\request\core_userlist_provider,
     \core_privacy\local\request\plugin\provider {
     /**
-     * Describe the data sent to Cloud Poodll.
+     * Describe the data sent to Cloud Poodll, and to Moodle's AI subsystem.
      *
      * @param collection $collection
      * @return collection
@@ -47,6 +47,7 @@ class provider implements
             'prompt' => 'privacy:metadata:cloudpoodll:prompt',
             'media' => 'privacy:metadata:cloudpoodll:media',
         ], 'privacy:metadata:cloudpoodll');
+        $collection->add_subsystem_link('core_ai', [], 'privacy:metadata:core_ai');
         return $collection;
     }
 

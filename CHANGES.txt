@@ -1,3 +1,11 @@
+Version 1.0.0 (Build 2026121402)
+- First stable release
+- Now requires Moodle 4.5 or later
+- The API secret, token and image prompts are no longer sent in web addresses
+- The Poodll settings are always shown, and the Gemini and OpenAI model settings only when they apply
+- Generated images are downloaded with Moodle's own download functions
+- The privacy details now mention Moodle AI providers
+
 Version 0.3.0 (Build 2026121401)
 - New audio and video recorder that is part of the plugin. No JavaScript is loaded from Cloud Poodll,
   and no Cloud Poodll token is sent to the browser

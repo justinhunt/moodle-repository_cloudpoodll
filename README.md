@@ -16,9 +16,9 @@ Get a Poodll free trial at https://poodll.com/get-free-trial. Or if you just wan
 
 | | |
 |---|---|
-| Moodle | 4.3 to 5.3 |
+| Moodle | 4.5 to 5.3 |
 | Audio and video recording | A Poodll API user and secret, a Moodle site on https, and a recent browser |
-| Image generation | A Poodll API user and secret, or (Moodle 4.5 and later) a Moodle AI provider |
+| Image generation | A Poodll API user and secret, or a Moodle AI provider |
 | Image editing | Poodll, Gemini, or OpenAI with GPT Image 2 or later (Moodle 5.0 and later) |
 
 ## Features
