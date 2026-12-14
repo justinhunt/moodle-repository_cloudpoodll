@@ -27,7 +27,7 @@ Get a Poodll free trial at https://poodll.com/get-free-trial. Or if you just wan
 - Audio Recording: Record audio, which is converted to MP3 and saved in Moodle.
 - Video Recording: Record video, which is converted to MP4 and saved in Moodle.
 
-The recorder is part of the plugin. No JavaScript is loaded from Cloud Poodll. Recordings are uploaded to Cloud Poodll, converted there, and then downloaded into Moodle. The cloud copy is deleted after one day.
+The recorder is part of the plugin. Recordings are uploaded to Cloud Poodll, converted there, and then downloaded into Moodle. The cloud copy is deleted after one day.
 
 ## Installation
 1. Clone the repository or download the plugin.
@@ -72,7 +72,7 @@ Closing the file picker while recording stops the recording.
 ### Known limitations
 - **No screen recording:** the video recorder records from a camera only.
 - **Browser caching after an edit:** your browser may keep showing the old version of an edited image. Refresh the cache to see the change.
-- **Maximum files in a file area:** if a file area already holds as many files as Moodle allows, the "+" icon (and so every repository) is not available.
+- **Maximum files in a file area:** if a file area already holds as many files as Moodle allows, the "+" icon is not available. And therefore the repositories are not available.
 
 ## Privacy
 
