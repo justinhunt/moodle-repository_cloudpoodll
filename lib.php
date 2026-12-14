@@ -38,20 +38,17 @@ use repository_cloudpoodll\recorder;
  *
  * Each repository instance has a mode (image, audio or video), so each shows up separately in the file picker.
  */
-class repository_cloudpoodll extends repository
-{
-
+class repository_cloudpoodll extends repository {
     /**
      * @var imagegen|null imagegen instance
      */
-    protected $_imagegen = null;
+    protected $imagegen = null;
 
     /**
      * Supported return types.
      * @return int
      */
-    public function supported_returntypes()
-    {
+    public function supported_returntypes() {
         return FILE_INTERNAL;
     }
 
@@ -102,7 +99,6 @@ class repository_cloudpoodll extends repository
     public function get_recorder() {
         return new recorder(
             $this->get_mode(),
-            (string) $this->get_option('recorderskin'),
             (int) $this->get_option('timelimit')
         );
     }
@@ -111,8 +107,7 @@ class repository_cloudpoodll extends repository
      * Enable the global search (used here as a prompt input field).
      * @return bool
      */
-    public function global_search()
-    {
+    public function global_search() {
         return false; // Enables the search box used as prompt input.
     }
 
@@ -124,12 +119,15 @@ class repository_cloudpoodll extends repository
         return true;
     }
 
-    public function get_listing($path = '', $page = 0)
-    {
-
-        global $USER, $OUTPUT;
-
-        // Empty List
+    /**
+     * The listing is empty: results only come from a search (a prompt or a recording).
+     *
+     * @param string $path
+     * @param string $page
+     * @return array
+     */
+    public function get_listing($path = '', $page = 0) {
+        // Nothing to show until there is a search.
         $list = [
             'list' => [],
             'manage' => false,
@@ -139,11 +137,15 @@ class repository_cloudpoodll extends repository
             'issearchresult' => false,
             'path' => [],
         ];
-         return $list;
+        return $list;
     }
 
-    public function print_login()
-    {
+    /**
+     * Print the login form, which this repository does not need.
+     *
+     * @return array
+     */
+    public function print_login() {
         return $this->get_listing();
     }
 
@@ -154,27 +156,32 @@ class repository_cloudpoodll extends repository
      * @param string $classname repository class name
      */
     public static function type_config_form($mform, $classname = 'repository') {
-        parent::type_config_form($mform, $classname);
+        global $CFG;
 
-        $strrequired = get_string('required');
+        parent::type_config_form($mform, $classname);
 
         $actionclass = \core_ai\aiactions\generate_image::class;
         if (class_exists(\core_ai\manager::class)) {
             $manager = \core\di::get(\core_ai\manager::class);
             $allproviders = $manager->get_providers_for_actions([$actionclass], true);
             if (!empty($allproviders[$actionclass])) {
-                foreach($allproviders[$actionclass] as $aiprovider) {
-                    $aiproviderrecord = $aiprovider->to_record();
-                    $options[$aiproviderrecord->id] = $aiproviderrecord->name;
+                foreach ($allproviders[$actionclass] as $aiprovider) {
+                    if ($CFG->branch < 500) {
+                        // Moodle 4.5 has no provider instances, so the provider is known by its plugin name.
+                        $options[$aiprovider->get_name()] = get_string('pluginname', $aiprovider->get_name());
+                    } else {
+                        $aiproviderrecord = $aiprovider->to_record();
+                        $options[$aiproviderrecord->id] = $aiproviderrecord->name;
+                    }
                 }
             }
         }
 
         $options[constants::CLOUDPOODLL_OPTION] = get_string('provider:cloudpoodll', constants::M_COMPONENT);
 
-        // API Provider
+        // API Provider.
         $mform->addElement('select', 'apiprovider', get_string('apiprovider', constants::M_COMPONENT), $options);
-        $mform->setType('apiprovider', PARAM_INT);
+        $mform->setType('apiprovider', PARAM_ALPHANUMEXT);
         $mform->setDefault('apiprovider', constants::CLOUDPOODLL_OPTION);
         $mform->addHelpButton('apiprovider', 'apiprovider', constants::M_COMPONENT);
 
@@ -227,21 +234,24 @@ class repository_cloudpoodll extends repository
         $mform->hideIf('awsregion', 'apiprovider', 'neq', constants::CLOUDPOODLL_OPTION);
     }
 
-     /**
-     * Option names of dropbox plugin.
+    /**
+     * Option names of the repository type.
      *
-     * @inheritDocs
+     * pluginname has to be listed, or a custom name is lost when the settings are saved again.
+     *
+     * @return array
      */
     public static function get_type_option_names() {
         return [
-                'apiprovider',
-                'geminieditmodel',
-                'openaieditmodel',
-                'cloudpoodllserver',
-                'apiuser',
-                'apisecret',
-                'awsregion',
-            ];
+            'apiprovider',
+            'geminieditmodel',
+            'openaieditmodel',
+            'cloudpoodllserver',
+            'apiuser',
+            'apisecret',
+            'awsregion',
+            'pluginname',
+        ];
     }
 
     /**
@@ -250,11 +260,11 @@ class repository_cloudpoodll extends repository
      * @return array
      */
     public static function get_instance_option_names() {
-        return ['mode', 'recorderskin', 'timelimit'];
+        return ['mode', 'timelimit'];
     }
 
     /**
-     * Instance settings: what the instance does, and how the recorder looks.
+     * Instance settings: what the instance does, and how long recordings can be.
      *
      * @param MoodleQuickForm $mform
      */
@@ -268,12 +278,6 @@ class repository_cloudpoodll extends repository
         $mform->setDefault('mode', constants::MODE_IMAGE);
         $mform->addHelpButton('mode', 'mode', constants::M_COMPONENT);
 
-        $skins = recorder::get_skin_options(constants::MODE_AUDIO) + recorder::get_skin_options(constants::MODE_VIDEO);
-        $mform->addElement('select', 'recorderskin', get_string('recorderskin', constants::M_COMPONENT), $skins);
-        $mform->setDefault('recorderskin', constants::SKIN_FRESH);
-        $mform->addHelpButton('recorderskin', 'recorderskin', constants::M_COMPONENT);
-        $mform->hideIf('recorderskin', 'mode', 'eq', constants::MODE_IMAGE);
-
         $mform->addElement(
             'duration',
             'timelimit',
@@ -286,7 +290,7 @@ class repository_cloudpoodll extends repository
     }
 
     /**
-     * Check the recorder skin suits the mode.
+     * Check the time limit.
      *
      * @param moodleform $mform
      * @param array $data
@@ -294,11 +298,6 @@ class repository_cloudpoodll extends repository
      * @return array
      */
     public static function instance_form_validation($mform, $data, $errors) {
-        $mode = $data['mode'] ?? constants::MODE_IMAGE;
-        $skins = recorder::get_skin_options($mode);
-        if ($mode !== constants::MODE_IMAGE && !array_key_exists($data['recorderskin'] ?? '', $skins)) {
-            $errors['recorderskin'] = get_string('skinnotformode', constants::M_COMPONENT);
-        }
         if (isset($data['timelimit']) && $data['timelimit'] < 0) {
             $errors['timelimit'] = get_string('timelimitnegative', constants::M_COMPONENT);
         }
@@ -309,8 +308,7 @@ class repository_cloudpoodll extends repository
      * Render the search (prompt) input box.
      * @return string
      */
-    public function print_search()
-    {
+    public function print_search() {
         global $OUTPUT;
 
         if ($this->is_recorder()) {
@@ -319,7 +317,7 @@ class repository_cloudpoodll extends repository
 
         $currentprompt = optional_param('s', '', PARAM_TEXT);
         $currentstyle = optional_param('imagetype', 'flat vector illustration', PARAM_TEXT);
-        $currentimage = optional_param('selectedimage', '', PARAM_RAW);
+        $currentimage = optional_param('selectedimage', '', PARAM_FILE);
 
         $fileslist = $this->fetch_files_list();
         $imagelist = [];
@@ -350,7 +348,7 @@ class repository_cloudpoodll extends repository
             'images' => $imagelist,
             'showclearoption' => !empty($imagelist),
             'nocurrent' => ($currentimage === ''),
-            'canedit' => $canedit
+            'canedit' => $canedit,
         ];
 
         $out = html_writer::start_div('repository_cloudpoodll_image_prompt_wrapper');
@@ -371,16 +369,14 @@ class repository_cloudpoodll extends repository
     protected function print_recorder() {
         global $OUTPUT;
 
-        [$width, $height] = $this->get_recorder()->get_dimensions();
         $url = new moodle_url('/repository/cloudpoodll/recorder.php', [
             'repo_id' => $this->id,
             'ctx_id' => $this->context->id,
         ]);
         $context = [
             'iframeurl' => $url->out(false),
-            'width' => $width + 20,
-            // Leave room under the recorder for the progress message.
-            'height' => $height + 70,
+            // A starting height. The recorder page resizes the frame to fit.
+            'height' => $this->get_mode() === constants::MODE_VIDEO ? 480 : 200,
             'title' => get_string('mode_' . $this->get_mode(), constants::M_COMPONENT),
         ];
         return $OUTPUT->render_from_template('repository_cloudpoodll/recorderform', $context);
@@ -428,15 +424,22 @@ class repository_cloudpoodll extends repository
     }
 
     /**
+     * Get the image generator.
+     *
      * @return imagegen
      */
     public function get_imagegen() {
-        if (!isset($this->_imagegen)) {
-            $this->_imagegen = new imagegen($this);
+        if (!isset($this->imagegen)) {
+            $this->imagegen = new imagegen();
         }
-        return $this->_imagegen;
+        return $this->imagegen;
     }
 
+    /**
+     * Can the chosen provider edit an existing image?
+     *
+     * @return bool
+     */
     public function can_edit_image() {
         return $this->get_imagegen()->can_edit_image();
     }
@@ -447,8 +450,7 @@ class repository_cloudpoodll extends repository
      * @param int $page
      * @return array
      */
-    public function search($searchtext, $page = 0)
-    {
+    public function search($searchtext, $page = 0) {
         global $USER;
 
         // Default results structure.
@@ -472,13 +474,13 @@ class repository_cloudpoodll extends repository
         }
 
         // Get the selected image style.
-        $imagetype = optional_param('imagetype', 'flat vector illustration', PARAM_RAW);
+        $imagetype = optional_param('imagetype', 'flat vector illustration', PARAM_TEXT);
 
         // Get the selected image  (or no image selected to generate new ).
-        $selectedimagefilename = optional_param('selectedimage', '', PARAM_RAW);
+        $selectedimagefilename = optional_param('selectedimage', '', PARAM_FILE);
         if (!empty($selectedimagefilename) && $this->can_edit_image()) {
-            $selectedimage  = $this->fetch_file_by_filename($selectedimagefilename);
-            // If this fails that is bad, so just return no results
+            $selectedimage = $this->fetch_file_by_filename($selectedimagefilename);
+            // If this fails that is bad, so just return no results.
             if (!$selectedimage) {
                 return $results;
             }
@@ -489,17 +491,16 @@ class repository_cloudpoodll extends repository
         // Create or edit image via function.
         if (!empty($selectedimagefilename) && !empty($selectedimage)) {
             $filename = $selectedimagefilename;
-            $fileinfo  = $this->get_imagegen()->edit_image(
+            $fileinfo = $this->get_imagegen()->edit_image(
                 $prompt,
                 $draftid,
                 $selectedimage,
                 $selectedimagefilename
             );
-
         } else {
             $prompt = $prompt . '[NB The image style is: ' . $imagetype . ']';
             $filename = 'imagegen_' . time() . '.png';
-            $fileinfo  = $this->get_imagegen()->generate_image(
+            $fileinfo = $this->get_imagegen()->generate_image(
                 $prompt,
                 $draftid,
                 $filename
@@ -539,23 +540,52 @@ class repository_cloudpoodll extends repository
         return $results;
     }
 
-
-    public function fetch_image_options()
-    {
+    /**
+     * The image styles to choose from.
+     *
+     * @return array
+     */
+    public function fetch_image_options() {
         return [
-            (object) ['value' => 'flat vector illustration', 'label' => get_string('imagetype_flatvectorillustration', constants::M_COMPONENT)],
-            (object) ['value' => 'cartoon', 'label' => get_string('imagetype_cartoon', constants::M_COMPONENT)],
-            (object) ['value' => 'photorealistic', 'label' => get_string('imagetype_photorealistic', constants::M_COMPONENT)],
-            (object) ['value' => 'digital painting', 'label' => get_string('imagetype_digitalpainting', constants::M_COMPONENT)],
-            (object) ['value' => 'line drawing', 'label' => get_string('imagetype_linedrawing', constants::M_COMPONENT)],
-            (object) ['value' => '3d render', 'label' => get_string('imagetype_3drender', constants::M_COMPONENT)],
-            (object) ['value' => 'infographic', 'label' => get_string('imagetype_infographic', constants::M_COMPONENT)],
+            (object) [
+                'value' => 'flat vector illustration',
+                'label' => get_string('imagetype_flatvectorillustration', constants::M_COMPONENT),
+            ],
+            (object) [
+                'value' => 'cartoon',
+                'label' => get_string('imagetype_cartoon', constants::M_COMPONENT),
+            ],
+            (object) [
+                'value' => 'photorealistic',
+                'label' => get_string('imagetype_photorealistic', constants::M_COMPONENT),
+            ],
+            (object) [
+                'value' => 'digital painting',
+                'label' => get_string('imagetype_digitalpainting', constants::M_COMPONENT),
+            ],
+            (object) [
+                'value' => 'line drawing',
+                'label' => get_string('imagetype_linedrawing', constants::M_COMPONENT),
+            ],
+            (object) [
+                'value' => '3d render',
+                'label' => get_string('imagetype_3drender', constants::M_COMPONENT),
+            ],
+            (object) [
+                'value' => 'infographic',
+                'label' => get_string('imagetype_infographic', constants::M_COMPONENT),
+            ],
         ];
     }
 
-    public function fetch_file_by_filename($filename)
-    {
-        global $USER, $OUTPUT;
+    /**
+     * Fetch a file by name from the file area being edited.
+     *
+     * @param string $filename
+     * @return stored_file|bool
+     */
+    public function fetch_file_by_filename($filename) {
+        global $USER;
 
         $itemid = optional_param('itemid', 0, PARAM_INT);
         $context = context_user::instance($USER->id);
@@ -572,12 +602,10 @@ class repository_cloudpoodll extends repository
     }
 
     /**
-     *
-     * Fetch the list of existing mages from user draft area.
+     * Fetch the list of existing images from the user's draft area.
      * @return array
      */
-    public function fetch_files_list()
-    {
+    public function fetch_files_list() {
         global $USER, $OUTPUT;
 
         $result = [
@@ -607,12 +635,11 @@ class repository_cloudpoodll extends repository
                 continue;
             }
 
-            // continue if the file extension is not png / jpeg / jpg /webp
+            // Continue if the file extension is not png, jpeg, jpg or webp.
             $extension = strtolower(pathinfo($file->get_filename(), PATHINFO_EXTENSION));
             if (!in_array($extension, ['png', 'jpeg', 'jpg', 'webp'])) {
                 continue;
             }
-
 
             $fileurl = moodle_url::make_draftfile_url($itemid, $file->get_filepath(), $file->get_filename());
             $entry = [
@@ -637,8 +664,7 @@ class repository_cloudpoodll extends repository
      * Create an image, an audio and a video instance when the repository is enabled.
      * @return bool
      */
-    public static function plugin_init()
-    {
+    public static function plugin_init() {
         utils::create_default_instances();
         return true;
     }
@@ -647,8 +673,7 @@ class repository_cloudpoodll extends repository
      * No external auth required.
      * @return bool
      */
-    public function check_login()
-    {
+    public function check_login() {
         return true; // False shows print_login form.
     }
 }

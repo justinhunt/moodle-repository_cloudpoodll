@@ -25,11 +25,11 @@
 defined('MOODLE_INTERNAL') || die();
 
 $functions = [
-    'repository_cloudpoodll_check_media_ready' => [
-        'classname' => 'repository_cloudpoodll\external\check_media_ready',
+    'repository_cloudpoodll_fetch_upload_details' => [
+        'classname' => 'repository_cloudpoodll\external\fetch_upload_details',
         'methodname' => 'execute',
-        'description' => 'Check whether Cloud Poodll has finished converting a recording.',
-        'type' => 'read',
+        'description' => 'Fetch the upload URL for a recording that is about to be sent to Cloud Poodll.',
+        'type' => 'write',
         'ajax' => true,
         'capabilities' => 'repository/cloudpoodll:view',
     ],

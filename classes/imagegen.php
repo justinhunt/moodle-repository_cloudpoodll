@@ -16,8 +16,6 @@
 
 namespace repository_cloudpoodll;
 
-defined('MOODLE_INTERNAL') || die();
-
 use repository_cloudpoodll\constants;
 use repository_cloudpoodll\utils;
 use stored_file;
@@ -29,20 +27,27 @@ use stored_file;
  * @copyright  2025 Justin Hunt <justin@poodll.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class imagegen
-{
-
+class imagegen {
+    /**
+     * @var bool|object
+     */
     protected $conf = false;
 
-    function __construct()
-    {
+    /**
+     * imagegen constructor.
+     */
+    public function __construct() {
         global $DB;
         $this->conf = get_config(constants::M_SHORTNAME);
     }
 
 
-    public function make_image_smaller($imagedata)
-    {
+    /**
+     * make image smaller
+     * @param string $imagedata
+     * @return string
+     */
+    public function make_image_smaller($imagedata) {
         global $CFG;
         require_once($CFG->libdir . '/gdlib.php');
 
@@ -50,20 +55,20 @@ class imagegen
             return $imagedata;
         }
 
-        // Create temporary files for resizing
+        // Create temporary files for resizing.
         $randomid = uniqid();
         $temporiginal = $CFG->tempdir . '/aigen_orig_' . $randomid;
         file_put_contents($temporiginal, $imagedata);
 
-        // Resize to reasonable dimensions
+        // Resize to reasonable dimensions.
         $resizedimagedata = \resize_image($temporiginal, 500, 500, true);
 
         if (!$resizedimagedata) {
-            // If resizing fails, use the original image data
+            // If resizing fails, use the original image data.
             $resizedimagedata = $imagedata;
         }
 
-        // Clean up temporary file
+        // Clean up temporary file.
         if (file_exists($temporiginal)) {
             unlink($temporiginal);
         }
@@ -71,26 +76,31 @@ class imagegen
         return $resizedimagedata;
     }
 
-    /*
+    /**
      * Generates structured data using the CloudPoodll service.
      *
      * @param string $prompt The prompt to generate data for.
+     * @param int $draftid The draft item ID to associate the new file with.
+     * @param stored_file $file The stored_file object containing the image to edit.
+     * @param string $filename The desired filename for the new draft file.
      * @return array|false Returns an array with draft file URL, draft item ID, term ID, and base64 data, or false on failure.
      */
-    public function edit_image($prompt, $draftid, $file, $filename)
-    {
-        $providerrespose = $this->call_ai_provider_edit_image($prompt, $draftid, $file, $filename);
-        if (!is_null($providerrespose)) {
-            return $providerrespose;
+    public function edit_image($prompt, $draftid, $file, $filename) {
+        // If we can do this with an AI Subsystem provider, we do that.
+        $providerresponse = $this->call_ai_provider_edit_image($prompt, $draftid, $file, $filename);
+        if (!is_null($providerresponse)) {
+            return $providerresponse;
         }
+
+        // Otherwise we use Cloud Poodll.
         $params = $this->prepare_edit_image_payload($prompt, $file);
         if ($params) {
             $url = utils::get_cloud_poodll_server() . "/webservice/rest/server.php";
             $resp = utils::curl_fetch($url, $params, true);
             $base64data = $this->process_generate_image_response($resp);
             if ($base64data) {
-                // Generate draft file
-                $filerecord = $this->base64ToFile($base64data, $draftid, $filename);
+                // Generate draft file.
+                $filerecord = $this->base64tofile($base64data, $draftid, $filename);
                 if ($filerecord) {
                     $draftid = $filerecord['itemid'];
                     $draftfileurl = \moodle_url::make_draftfile_url(
@@ -109,7 +119,6 @@ class imagegen
             } else {
                 return false;
             }
-
         } else {
             return false;
         }
@@ -119,22 +128,26 @@ class imagegen
      * Generates structured data using the CloudPoodll service.
      *
      * @param string $prompt The prompt to generate data for.
+     * @param int $draftid The draft item ID to associate the new file with.
+     * @param string $filename The desired filename for the new draft file.
      * @return array|false Returns an array with draft file URL, draft item ID, term ID, and base64 data, or false on failure.
      */
-    public function generate_image($prompt, $draftid, $filename)
-    {
-        $providerrespose = $this->call_ai_provider_create_image($prompt, $draftid, $filename);
-        if (!is_null($providerrespose)) {
-            return $providerrespose;
+    public function generate_image($prompt, $draftid, $filename) {
+        // If we can do this with an AI Subsystem provider, we do that.
+        $providerresponse = $this->call_ai_provider_create_image($prompt, $draftid, $filename);
+        if (!is_null($providerresponse)) {
+            return $providerresponse;
         }
+
+        // Otherwise we try with Cloud Poodll.
         $params = $this->prepare_generate_image_payload(($prompt));
         if ($params) {
             $url = utils::get_cloud_poodll_server() . "/webservice/rest/server.php";
             $resp = utils::curl_fetch($url, $params);
             $base64data = $this->process_generate_image_response($resp);
             if ($base64data) {
-                // Generate draft file
-                $filerecord = $this->base64ToFile($base64data, $draftid, $filename);
+                // Generate draft file.
+                $filerecord = $this->base64tofile($base64data, $draftid, $filename);
                 if ($filerecord) {
                     $draftid = $filerecord['itemid'];
                     $draftfileurl = \moodle_url::make_draftfile_url(
@@ -153,14 +166,19 @@ class imagegen
             } else {
                 return false;
             }
-
         } else {
             return false;
         }
     }
 
-    public function base64ToFile($base64data, $draftid, $filename)
-    {
+    /**
+     * convert to base64tofile
+     * @param string $base64data
+     * @param int $draftid
+     * @param string $filename
+     * @return array|false
+     */
+    public function base64tofile($base64data, $draftid, $filename) {
         global $USER;
 
         if (empty($base64data)) {
@@ -177,11 +195,14 @@ class imagegen
             'filepath' => '/',
             'filename' => $filename,
         ];
-
-        // Create file content
+        // Create file content.
         $filecontent = base64_decode($base64data);
+        // Check its good file content.
+        if (!$filecontent || !self::validate_image_content($filecontent)) {
+            return false;
+        }
         try {
-            // Check if the file already exists
+            // Check if the file already exists.
             $existingfile = $fs->get_file_by_hash(sha1($filecontent));
             if ($existingfile) {
                 return $filerecord;
@@ -194,13 +215,29 @@ class imagegen
                 }
             }
         } catch (\moodle_exception $e) {
-            return false; // Handle error "gracefully"
+            return false; // Handle error "gracefully".
         }
+    }
+    /**
+     * Validate base64 to be sure nothing sinister has arrived
+     * @param mixed $filecontent
+     * @return bool
+     */
+    private static function validate_image_content($filecontent) {
+        // Check if it's actually an image.
+        $imageinfo = getimagesizefromstring($filecontent);
+        return $imageinfo !== false && in_array($imageinfo[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP]);
     }
 
 
-    public function prepare_edit_image_payload($prompt, $file, $token = null)
-    {
+    /**
+     * prepare edit image
+     * @param string $prompt
+     * @param stored_file $file
+     * @param string|null $token
+     * @return array|false
+     */
+    public function prepare_edit_image_payload($prompt, $file, $token = null) {
         global $USER;
 
         if (!empty($this->conf->apiuser) && !empty($this->conf->apisecret)) {
@@ -214,7 +251,7 @@ class imagegen
                 return false;
             }
 
-            // Fetch base64 data from the storedfile
+            // Fetch base64 data from the storedfile.
             $filecontent = $file->get_content();
             $base64data = base64_encode($filecontent);
             if (!$base64data) {
@@ -233,14 +270,18 @@ class imagegen
             $params['owner'] = hash('md5', $USER->username);
 
             return $params;
-
         } else {
             return false;
         }
     }
 
-    public function prepare_generate_image_payload($prompt, $token = null)
-    {
+    /**
+     * prepare generate image
+     * @param string $prompt
+     * @param string|null $token
+     * @return array|false
+     */
+    public function prepare_generate_image_payload($prompt, $token = null) {
         global $USER;
 
         if (!empty($this->conf->apiuser) && !empty($this->conf->apisecret)) {
@@ -263,14 +304,17 @@ class imagegen
             $params['owner'] = hash('md5', $USER->username);
 
             return $params;
-
         } else {
             return false;
         }
     }
 
-    public function process_generate_image_response($resp)
-    {
+    /**
+     * process generate image
+     * @param string $resp
+     * @return string|null
+     */
+    public function process_generate_image_response($resp) {
         $respobj = json_decode($resp);
         $ret = new \stdClass();
         if (isset($respobj->returnCode)) {
@@ -280,6 +324,7 @@ class imagegen
             $ret->success = false;
             $ret->payload = "unknown problem occurred";
         }
+
         if ($ret && $ret->success) {
             if (isset($ret->payload[0]->url)) {
                 $url = $ret->payload[0]->url;
@@ -293,6 +338,10 @@ class imagegen
                 // If the payload has a base64 encoded image, use that.
                 $rawbase64data = $ret->payload[0]->b64_json;
                 $rawdata = base64_decode($rawbase64data);
+                // Check its good image data.
+                if (!$rawdata || !self::validate_image_content($rawdata)) {
+                    return false;
+                }
                 $smallerdata = $this->make_image_smaller($rawdata);
                 $base64data = base64_encode($smallerdata);
                 return $base64data;
@@ -302,32 +351,88 @@ class imagegen
     }
 
     /**
+     * Get the provider instance and check if it's enabled for the given action
+     * @param string $providerid The provider ID
+     * @param string $actionclass The action class name
+     * @return array|null Returns array with 'manager', 'provider', and 'enabled' keys, or null if not found
+     */
+    private function get_provider_and_check_enabled($providerid, $actionclass) {
+        global $CFG;
+
+        if (!class_exists(\core_ai\manager::class)) {
+            return null;
+        }
+
+        $manager = \core\di::get(\core_ai\manager::class);
+        $providerenabled = false;
+        $providerinstance = null;
+
+        if ($CFG->branch < 500) {
+            $providerinstances = \core_ai\manager::get_providers_for_actions([$actionclass], true);
+            if (isset($providerinstances[$actionclass])) {
+                foreach ($providerinstances[$actionclass] as $provider) {
+                    if ($provider->get_name() == $providerid) {
+                        $providerinstance = $provider;
+                        $providerenabled = \core_ai\manager::is_action_enabled(
+                            $providerid,
+                            $actionclass
+                        );
+                        break;
+                    }
+                }
+            }
+        } else if (is_numeric($providerid)) {
+            // A site upgraded from 4.5 may still hold a plugin name here, which is not an instance id.
+            $providerinstances = $manager->get_provider_instances(['id' => $providerid]);
+            /** @var \core_ai\provider $providerinstance */
+            $providerinstance = reset($providerinstances);
+            $providerenabled = !empty($providerinstance) &&
+                $manager->is_action_enabled(
+                    $providerinstance->provider,
+                    $actionclass,
+                    $providerinstance->id
+                );
+        }
+
+        if (!$providerenabled || empty($providerinstance)) {
+            return null;
+        }
+
+        return [
+            'manager' => $manager,
+            'provider' => $providerinstance,
+            'enabled' => true,
+        ];
+    }
+
+    /**
+     * check edit image or not
      * @return bool
      */
     public function can_edit_image() {
+        global $CFG;
+
         $providerid = $this->conf->apiprovider ?? constants::CLOUDPOODLL_OPTION;
         if ($providerid == constants::CLOUDPOODLL_OPTION) {
             return true;
         }
-        if (!class_exists(\core_ai\manager::class)) {
-            return false;
-        }
-        $manager = \core\di::get(\core_ai\manager::class);
 
-        $providerinstances = $manager->get_provider_instances(['id' => $providerid]);
-        $providerinstance = reset($providerinstances);
-        if (empty($providerinstance)) {
+        $actionclass = \core_ai\aiactions\generate_image::class;
+        $result = $this->get_provider_and_check_enabled($providerid, $actionclass);
+
+        if (empty($result)) {
             return false;
         }
-        $providernamearr = explode('_', $providerinstance->provider, 2);
-        $providername = array_pop($providernamearr);
-        $providername = strtolower($providername);
-        if ($providername === 'gemini') {
+
+        $providerinstance = $result['provider'];
+        $name = $providerinstance->get_name();
+        if (strpos($name, 'gemini') !== false) {
             return true;
         }
         // OpenAI edits with the GPT Image model chosen in the repository settings.
         // Editing from a text prompt alone needs GPT Image 2 or later.
-        if ($providername === 'openai') {
+        // Moodle 4.5 cannot read what those models send back, so it can generate images but not edit them.
+        if (strpos($name, 'openai') !== false && $CFG->branch >= 500) {
             $model = $this->conf->openaieditmodel ?? '';
             if (empty($model)) {
                 $model = 'gpt-image-2.5-flare';
@@ -339,140 +444,159 @@ class imagegen
         return false;
     }
 
+    /**
+     * Call AI provider action using reflection
+     * @param object $manager The AI manager instance
+     * @param object $providerinstance The provider instance
+     * @param object $action The action object
+     * @return object|false The result object or false on failure
+     */
+    private function call_and_store_action($manager, $providerinstance, $action) {
+        $reflclass = new \ReflectionClass($manager);
+        $reflmethod = $reflclass->getMethod('call_action_provider');
+        $result = $reflmethod->invoke($manager, $providerinstance, $action);
+
+        $reflmethod2 = $reflclass->getMethod('store_action_result');
+        $reflmethod2->invoke($manager, $providerinstance, $action, $result);
+
+        if (!$result->get_success()) {
+            return false;
+        }
+
+        return $result;
+    }
+
+    /**
+     * provider for create image
+     * @param string $prompt
+     * @param int $draftid
+     * @param string $filename
+     * @return array|false|null
+     */
     public function call_ai_provider_create_image($prompt, $draftid, $filename) {
         global $USER;
         $context = \context_system::instance();
         $actionclass = \core_ai\aiactions\generate_image::class;
         $providerid = $this->conf->apiprovider ?? constants::CLOUDPOODLL_OPTION;
-        if ($providerid > 0 && class_exists(\core_ai\manager::class)) {
-            $manager = \core\di::get(\core_ai\manager::class);
-
-            $providerinstances = $manager->get_provider_instances(['id' => $providerid]);
-            /** @var \core_ai\provider $providerinstance */
-            $providerinstance = reset($providerinstances);
-            $providerenabled = !empty($providerinstance) &&
-                $manager->is_action_enabled(
-                    $providerinstance->provider,
-                    $actionclass,
-                    $providerinstance->id
-                );
-            if ($providerenabled) {
-                // Prepare the action.
-                $paramstructure = [
-                    'contextid' => $context->id,
-                    'prompttext' => $prompt,
-                    'aspectratio' => optional_param('aspectratio', 'square', PARAM_ALPHA),
-                    'quality' => optional_param('quality', 'standard', PARAM_ALPHA),
-                    'numimages' => optional_param('numimages', 1, PARAM_INT),
-                    'style' => optional_param('style', 'natural', PARAM_ALPHA),
-                ];
-                $action = new $actionclass(
-                    contextid: $paramstructure['contextid'],
-                    userid: $USER->id,
-                    prompttext: $paramstructure['prompttext'],
-                    quality: $paramstructure['quality'],
-                    aspectratio: $paramstructure['aspectratio'],
-                    numimages: $paramstructure['numimages'],
-                    style: $paramstructure['style'],
-                );
-
-                $reflclass = new \ReflectionClass($manager);
-                $reflmethod = $reflclass->getMethod('call_action_provider');
-                $reflmethod->setAccessible(true);
-
-                $result = $reflmethod->invoke($manager, $providerinstance, $action);
-
-                $reflmethod2 = $reflclass->getMethod('store_action_result');
-                $reflmethod2->setAccessible(true);
-
-                $reflmethod2->invoke($manager, $providerinstance, $action, $result);
-
-                if (!$result->get_success()) {
-                    return false;
-                }
-
-                $draftfile = $result->get_response_data()['draftfile'] ?? null;
-                return $this->process_ai_generated_file($draftfile, $draftid, $filename);
-            }
+        $isaiprovider = empty($providerid) || $providerid != constants::CLOUDPOODLL_OPTION;
+        if (!$isaiprovider) {
+            return null;
         }
-        return null;
+
+        $providerdata = $this->get_provider_and_check_enabled($providerid, $actionclass);
+        if (empty($providerdata)) {
+            return null;
+        }
+
+        $manager = $providerdata['manager'];
+        $providerinstance = $providerdata['provider'];
+
+        // Prepare the action.
+        $paramstructure = [
+            'contextid' => $context->id,
+            'prompttext' => $prompt,
+            'aspectratio' => optional_param('aspectratio', 'square', PARAM_ALPHA),
+            'quality' => optional_param('quality', 'standard', PARAM_ALPHA),
+            'numimages' => optional_param('numimages', 1, PARAM_INT),
+            'style' => optional_param('style', 'natural', PARAM_ALPHA),
+        ];
+        $action = new $actionclass(
+            contextid: $paramstructure['contextid'],
+            userid: $USER->id,
+            prompttext: $paramstructure['prompttext'],
+            quality: $paramstructure['quality'],
+            aspectratio: $paramstructure['aspectratio'],
+            numimages: $paramstructure['numimages'],
+            style: $paramstructure['style'],
+        );
+
+        $result = $this->call_and_store_action($manager, $providerinstance, $action);
+        if ($result === false) {
+            return false;
+        }
+
+        $draftfile = $result->get_response_data()['draftfile'] ?? null;
+        return $this->process_ai_generated_file($draftfile, $draftid, $filename);
     }
 
+    /**
+     * provider for edit image
+     * @param string $prompt
+     * @param int $draftid
+     * @param stored_file $file
+     * @param string $filename
+     * @return array|false|null
+     */
     public function call_ai_provider_edit_image($prompt, $draftid, $file, $filename) {
         global $CFG, $USER;
-        require_once($CFG->dirroot . '/repository/cloudpoodll/aiimplemetation/core_ai/aiactions/edit_image.php');
+        require_once($CFG->dirroot . '/repository/cloudpoodll/aiimplementation/core_ai/aiactions/edit_image.php');
         $context = \context_system::instance();
         $actionclass = \core_ai\aiactions\generate_image::class;
         $providerid = $this->conf->apiprovider ?? constants::CLOUDPOODLL_OPTION;
-        if ($providerid > 0 && class_exists(\core_ai\manager::class)) {
-            $manager = \core\di::get(\core_ai\manager::class);
-
-            $providerinstances = $manager->get_provider_instances(['id' => $providerid]);
-            /** @var \core_ai\provider $providerinstance */
-            $providerinstance = reset($providerinstances);
-            $providerenabled = !empty($providerinstance) &&
-                $manager->is_action_enabled(
-                    $providerinstance->provider,
-                    $actionclass,
-                    $providerinstance->id
-                );
-
-            if ($providerenabled) {
-                require_once($CFG->dirroot . '/repository/cloudpoodll/aiimplemetation/'.$providerinstance->provider.'/process_edit_image.php');
-                // Prepare the action.
-                $paramstructure = [
-                    'contextid' => $context->id,
-                    'prompttext' => $prompt,
-                    'aspectratio' => optional_param('aspectratio', 'square', PARAM_ALPHA),
-                    'quality' => optional_param('quality', 'standard', PARAM_ALPHA),
-                    'numimages' => optional_param('numimages', 1, PARAM_INT),
-                    'style' => optional_param('style', 'natural', PARAM_ALPHA),
-                ];
-                $action = new \core_ai\aiactions\edit_image(
-                    contextid: $paramstructure['contextid'],
-                    userid: $USER->id,
-                    prompttext: $paramstructure['prompttext'],
-                    quality: $paramstructure['quality'],
-                    aspectratio: $paramstructure['aspectratio'],
-                    numimages: $paramstructure['numimages'],
-                    style: $paramstructure['style'],
-                    stored_file: $file
-                );
-
-                $reflclass = new \ReflectionClass($manager);
-                $reflmethod = $reflclass->getMethod('call_action_provider');
-                $reflmethod->setAccessible(true);
-
-                $result = $reflmethod->invoke($manager, $providerinstance, $action);
-
-                $reflmethod2 = $reflclass->getMethod('store_action_result');
-                $reflmethod2->setAccessible(true);
-
-                $reflmethod2->invoke($manager, $providerinstance, $action, $result);
-
-                if (!$result->get_success()) {
-                    return false;
-                }
-
-                $draftfile = $result->get_response_data()['draftfile'] ?? null;
-                return $this->process_ai_generated_file($draftfile, $draftid, $filename);
-            }
+        $isaiprovider = empty($providerid) || $providerid != constants::CLOUDPOODLL_OPTION;
+        if (!$isaiprovider) {
+            return null;
         }
-        return null;
+
+        $providerdata = $this->get_provider_and_check_enabled($providerid, $actionclass);
+        if (empty($providerdata)) {
+            return null;
+        }
+
+        $manager = $providerdata['manager'];
+        $providerinstance = $providerdata['provider'];
+
+        require_once($CFG->dirroot . '/repository/cloudpoodll/aiimplementation/' .
+            $providerinstance->get_name() . '/process_edit_image.php');
+
+        // Prepare the action.
+        $paramstructure = [
+            'contextid' => $context->id,
+            'prompttext' => $prompt,
+            'aspectratio' => optional_param('aspectratio', 'square', PARAM_ALPHA),
+            'quality' => optional_param('quality', 'standard', PARAM_ALPHA),
+            'numimages' => optional_param('numimages', 1, PARAM_INT),
+            'style' => optional_param('style', 'natural', PARAM_ALPHA),
+        ];
+        $action = new \core_ai\aiactions\edit_image(
+            contextid: $paramstructure['contextid'],
+            userid: $USER->id,
+            prompttext: $paramstructure['prompttext'],
+            quality: $paramstructure['quality'],
+            aspectratio: $paramstructure['aspectratio'],
+            numimages: $paramstructure['numimages'],
+            style: $paramstructure['style'],
+            storedfile: $file
+        );
+
+        $result = $this->call_and_store_action($manager, $providerinstance, $action);
+        if ($result === false) {
+            return false;
+        }
+
+        $draftfile = $result->get_response_data()['draftfile'] ?? null;
+        return $this->process_ai_generated_file($draftfile, $draftid, $filename);
     }
 
+    /**
+     * Process a stored_file generated by an AI provider and convert it to a draft file.
+     *
+     * @param stored_file|null $draftfile The stored_file object containing the AI-generated image.
+     * @param int $draftid The draft item ID to associate the new file with.
+     * @param string $filename The desired filename for the new draft file.
+     * @return array|false An array containing draft file URL, draft item ID, filename, and error status, or false on failure.
+     */
     public function process_ai_generated_file($draftfile, $draftid, $filename) {
         if (empty($draftfile)) {
             return false;
         }
-        /** @var \stored_file $draftfile */
         $smallerdata = $this->make_image_smaller($draftfile->get_content());
         $base64data = base64_encode($smallerdata);
         if (empty($base64data)) {
             return false;
         }
-        // Generate draft file
-        $filerecord = $this->base64ToFile($base64data, $draftid, $filename);
+        // Generate draft file.
+        $filerecord = $this->base64tofile($base64data, $draftid, $filename);
         if ($filerecord) {
             $draftid = $filerecord['itemid'];
             $draftfileurl = \moodle_url::make_draftfile_url(
@@ -490,5 +614,4 @@ class imagegen
         }
         return false;
     }
-
 }

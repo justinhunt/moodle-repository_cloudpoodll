@@ -23,13 +23,12 @@
     Example context (json):
     {
         "iframeurl": "https://example.com/repository/cloudpoodll/recorder.php?repo_id=11&ctx_id=1",
-        "width": 420,
-        "height": 370,
+        "height": 200,
         "title": "Record audio"
     }
 }}
 <div class="repo-cp-recorder">
     <input type="hidden" name="s" value="">
     <iframe class="repo-cp-recorder-frame" src="{{iframeurl}}" title="{{title}}"
-        width="{{width}}" height="{{height}}" allow="camera; microphone; display-capture"></iframe>
+        height="{{height}}" allow="camera; microphone"></iframe>
 </div>

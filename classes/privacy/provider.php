@@ -17,6 +17,10 @@
 namespace repository_cloudpoodll\privacy;
 
 use core_privacy\local\metadata\collection;
+use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
+use core_privacy\local\request\contextlist;
+use core_privacy\local\request\userlist;
 
 /**
  * Privacy provider for repository_cloudpoodll.
@@ -27,7 +31,10 @@ use core_privacy\local\metadata\collection;
  * @copyright  2025 Justin Hunt <justin@poodll.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class provider implements \core_privacy\local\metadata\provider {
+class provider implements
+    \core_privacy\local\metadata\provider,
+    \core_privacy\local\request\core_userlist_provider,
+    \core_privacy\local\request\plugin\provider {
     /**
      * Describe the data sent to Cloud Poodll.
      *
@@ -41,5 +48,55 @@ class provider implements \core_privacy\local\metadata\provider {
             'media' => 'privacy:metadata:cloudpoodll:media',
         ], 'privacy:metadata:cloudpoodll');
         return $collection;
+    }
+
+    /**
+     * Get the contexts that hold data for a user. There are none, as nothing is stored by the plugin.
+     *
+     * @param int $userid The user to search.
+     * @return contextlist
+     */
+    public static function get_contexts_for_userid(int $userid): contextlist {
+        return new contextlist();
+    }
+
+    /**
+     * Get the users who have data in a context. Nothing is stored, so there are none.
+     *
+     * @param userlist $userlist
+     */
+    public static function get_users_in_context(userlist $userlist) {
+    }
+
+    /**
+     * Export user data. There is none to export.
+     *
+     * @param approved_contextlist $contextlist
+     */
+    public static function export_user_data(approved_contextlist $contextlist) {
+    }
+
+    /**
+     * Delete the data of all users in a context. There is none to delete.
+     *
+     * @param \context $context
+     */
+    public static function delete_data_for_all_users_in_context(\context $context) {
+    }
+
+    /**
+     * Delete the data of one user. There is none to delete.
+     *
+     * @param approved_contextlist $contextlist
+     */
+    public static function delete_data_for_user(approved_contextlist $contextlist) {
+    }
+
+    /**
+     * Delete the data of several users in a context. There is none to delete.
+     *
+     * @param approved_userlist $userlist
+     */
+    public static function delete_data_for_users(approved_userlist $userlist) {
     }
 }

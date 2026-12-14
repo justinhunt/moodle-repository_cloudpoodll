@@ -18,15 +18,15 @@
  * Version file for repository_cloudpoodll
  *
  * @package    repository_cloudpoodll
- * @copyright  2025
+ * @copyright  2025 Justin Hunt <justin@poodll.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'repository_cloudpoodll';
-$plugin->version   = 2026110500;
+$plugin->version   = 2026121401;
 $plugin->requires  = 2023100900;      // Moodle 4.3.
 $plugin->maturity  = MATURITY_BETA;
-$plugin->release   = '0.2.2';
+$plugin->release   = '0.3.0';
 $plugin->supported = [403, 503];  // Moodle 4.3 to 5.3.

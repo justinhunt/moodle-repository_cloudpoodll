@@ -1,0 +1,29 @@
+Version 0.3.0 (Build 2026121401)
+- New audio and video recorder that is part of the plugin. No JavaScript is loaded from Cloud Poodll,
+  and no Cloud Poodll token is sent to the browser
+- Recordings can be played back before they are used, and a file can be uploaded instead
+- If converting a recording takes a long time, you can keep waiting or start over
+- Removed the recorder skin setting and screen recording
+- AI providers now work on Moodle 4.5, where choosing one could crash the settings page
+- Fixed a crash when an image edit failed with the OpenAI or Gemini provider
+- Fixed Gemini image editing, which did nothing on Moodle 5.2 and 5.3
+- OpenAI image editing is no longer offered on Moodle 4.5, where it could not work
+- The settings page keeps a custom repository name
+- The privacy provider now meets Moodle's requirements for a plugin that stores no data
+- Removed an unused "Cloud Poodll API key" setting
+- Coding style tidy up
+
+Version 0.2.2 (Build 2026110500)
+- Removed GPT Image 1.5 from the OpenAI image editing model setting. OpenAI shuts it off on 1 December 2026.
+  Sites that chose it are moved to GPT Image 2.5 Flare on upgrade.
+
+Version 0.2.1 (Build 2026102700)
+- Moodle 5.3 compatibility. The plugin now requires Moodle 4.3 or later.
+
+Version 0.2.0 (Build 2026102100)
+- Audio and video recording
+- Image editing with OpenAI (GPT Image 2 or later), and a setting to choose the model
+- Setting to choose the Gemini (Nano Banana) image editing model
+
+Version 0.1.0
+- First pre-release: image generation and editing

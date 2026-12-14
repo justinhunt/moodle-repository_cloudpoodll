@@ -29,6 +29,8 @@
  * @return bool
  */
 function xmldb_repository_cloudpoodll_upgrade($oldversion) {
+    global $DB;
+
     if ($oldversion < 2026101600) {
         // Existing instances become image instances, and audio and video recording instances are added.
         \repository_cloudpoodll\utils::create_default_instances();
@@ -41,6 +43,20 @@ function xmldb_repository_cloudpoodll_upgrade($oldversion) {
             set_config('openaieditmodel', 'gpt-image-2.5-flare', 'cloudpoodll');
         }
         upgrade_plugin_savepoint(true, 2026110500, 'repository', 'cloudpoodll');
+    }
+
+    if ($oldversion < 2026121401) {
+        // The recorder has one look now, so instances no longer have a recorder skin setting.
+        $instances = 'SELECT i.id
+                        FROM {repository_instances} i
+                        JOIN {repository} r ON r.id = i.typeid
+                       WHERE r.type = :type';
+        $DB->delete_records_select(
+            'repository_instance_config',
+            "name = :name AND instanceid IN ($instances)",
+            ['name' => 'recorderskin', 'type' => 'cloudpoodll']
+        );
+        upgrade_plugin_savepoint(true, 2026121401, 'repository', 'cloudpoodll');
     }
 
     return true;

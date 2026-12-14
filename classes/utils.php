@@ -24,7 +24,6 @@ namespace repository_cloudpoodll;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class utils {
-
     /**
      * Get the Cloud Poodll server URL, without a trailing slash.
      *
@@ -44,10 +43,15 @@ class utils {
         return rtrim($server, '/');
     }
 
-    // we use curl to fetch transcripts from AWS and Tokens from cloudpoodll
-    // this is our helper
-    public static function curl_fetch($url, $postdata = false, $ispost = false)
-    {
+    /**
+     * Fetch a URL with Moodle's curl class.
+     *
+     * @param string $url
+     * @param array|bool $postdata parameters to send
+     * @param bool $ispost send as a POST request
+     * @return string the response body
+     */
+    public static function curl_fetch($url, $postdata = false, $ispost = false) {
         global $CFG;
 
         require_once($CFG->libdir . '/filelib.php');
@@ -61,15 +65,19 @@ class utils {
         return $result;
     }
 
-    // This is called from the settings page and we do not want to make calls out to cloud.poodll.com on settings
-    // page load, for performance and stability issues. So if the cache is empty and/or no token, we just show a
-    // "refresh token" links
-    public static function fetch_token_for_display($apiuser, $apisecret)
-    {
+    /**
+     * Describe the subscription behind the credentials, for the settings page.
+     *
+     * This only reads the cached token, so that loading the settings page makes no call to Cloud Poodll.
+     *
+     * @param string $apiuser
+     * @param string $apisecret
+     * @return string HTML
+     */
+    public static function fetch_token_for_display($apiuser, $apisecret) {
         global $CFG;
 
-        // First check that we have an API id and secret
-        // refresh token
+        // First check that we have an API id and secret.
         $refresh = \html_writer::link(
             $CFG->wwwroot . '/repository/cloudpoodll/refreshtoken.php',
             get_string('refreshtoken', constants::M_COMPONENT)
@@ -89,31 +97,31 @@ class utils {
             return $refresh . $message;
         }
 
-        // Fetch from cache and process the results and display
+        // Fetch from cache and process the results and display.
         $cache = \cache::make_from_params(\cache_store::MODE_APPLICATION, constants::M_COMPONENT, 'token');
         $tokenobject = $cache->get('recentpoodlltoken');
 
-        // if we have no token object the creds were wrong ... or something
+        // With no token object the credentials were wrong, or nothing has been fetched yet.
         if (!($tokenobject)) {
             $message = get_string('notokenincache', constants::M_COMPONENT);
-            // if we have an object but its no good, creds werer wrong ..or something
+            // The token object is there but no good, so the credentials were wrong.
         } else if (!property_exists($tokenobject, 'token') || empty($tokenobject->token)) {
             $message = get_string('credentialsinvalid', constants::M_COMPONENT);
-            // if we do not have subs, then we are on a very old token or something is wrong, just get out of here.
+            // No subscriptions means a very old token, or something is wrong.
         } else if (!property_exists($tokenobject, 'subs')) {
-            $message = 'No subscriptions found at all';
+            $message = get_string('nosubscriptions', constants::M_COMPONENT);
         }
         if (!empty($message)) {
             return $refresh . $message;
         }
 
-        // we have enough info to display a report. Lets go.
+        // We have enough information to display a report.
         foreach ($tokenobject->subs as $sub) {
             $sub->expiredate = date('d/m/Y', $sub->expiredate);
             $message .= get_string('displaysubs', constants::M_COMPONENT, $sub) . '<br>';
         }
 
-        // Is app authorised
+        // Is the app authorised?
         if (
             in_array(constants::M_COMPONENT, $tokenobject->apps) &&
             self::is_site_registered($tokenobject->sites, true)
@@ -124,12 +132,17 @@ class utils {
         }
 
         return $refresh . $message;
-
     }
 
-    // We need a Poodll token to make all this recording and transcripts happen
-    public static function fetch_token($apiuser, $apisecret, $force = false)
-    {
+    /**
+     * Get a Cloud Poodll token, from the cache if it is still valid.
+     *
+     * @param string $apiuser
+     * @param string $apisecret
+     * @param bool $force fetch a new token even if the cached one is valid
+     * @return string the token, or an empty string if it could not be fetched
+     */
+    public static function fetch_token($apiuser, $apisecret, $force = false) {
 
         $cache = \cache::make_from_params(\cache_store::MODE_APPLICATION, constants::M_COMPONENT, 'token');
         $tokenobject = $cache->get('recentpoodlltoken');
@@ -137,15 +150,14 @@ class utils {
         $apiuser = self::super_trim($apiuser);
         $apisecret = self::super_trim($apisecret);
 
-        // if we got a token and its less than expiry time
-        // use the cached one
+        // Use the cached token if it has not expired.
         if ($tokenobject && $tokenuser && $tokenuser == $apiuser && !$force) {
             if ($tokenobject->validuntil == 0 || $tokenobject->validuntil > time()) {
                 return $tokenobject->token;
             }
         }
 
-        // Send the request & save response to $resp
+        // Request a new token.
         $tokenurl = self::get_cloud_poodll_server() . "/local/cpapi/poodlltoken.php";
         $postdata = [
             'username' => $apiuser,
@@ -157,16 +169,16 @@ class utils {
             $respobject = json_decode($tokenresponse);
             if ($respobject && property_exists($respobject, 'token')) {
                 $token = $respobject->token;
-                // store the expiry timestamp and adjust it for diffs between our server times
+                // Store the expiry time, adjusted for the difference between the two server clocks.
                 if ($respobject->validuntil) {
                     $validuntil = $respobject->validuntil - ($respobject->poodlltime - time());
-                    // we refresh one hour out, to prevent any overlap
+                    // Refresh an hour early, to prevent any overlap.
                     $validuntil = $validuntil - (1 * HOURSECS);
                 } else {
                     $validuntil = 0;
                 }
 
-                // cache the token
+                // Cache the token.
                 $tokenobject = new \stdClass();
                 $tokenobject->token = $token;
                 $tokenobject->validuntil = $validuntil;
@@ -191,12 +203,8 @@ class utils {
 
                 $cache->set('recentpoodlltoken', $tokenobject);
                 $cache->set('recentpoodlluser', $apiuser);
-
             } else {
                 $token = '';
-                if ($respobject && property_exists($respobject, 'error')) {
-                    // ERROR = $resp_object->error
-                }
             }
         } else {
             $token = '';
@@ -204,20 +212,23 @@ class utils {
         return $token;
     }
 
-    // check site URL is actually registered
-    static function is_site_registered($sites, $wildcardok = true)
-    {
+    /**
+     * Is this site's URL among those registered with the Poodll account?
+     *
+     * @param array $sites registered URLs
+     * @param bool $wildcardok accept a wildcard subdomain
+     * @return bool
+     */
+    public static function is_site_registered($sites, $wildcardok = true) {
         global $CFG;
 
         foreach ($sites as $site) {
-
-            // get arrays of the wwwroot and registered url
-            // just in case, lowercase'ify them
+            // Compare the parts of the wwwroot and the registered URL, in lower case.
             $thewwwroot = strtolower($CFG->wwwroot);
             $theregisteredurl = strtolower($site);
             $theregisteredurl = self::super_trim($theregisteredurl);
 
-            // add http:// or https:// to URLs that do not have it
+            // Add https:// to URLs that have no scheme.
             if (
                 strpos($theregisteredurl, 'https://') !== 0 &&
                 strpos($theregisteredurl, 'http://') !== 0
@@ -225,54 +236,49 @@ class utils {
                 $theregisteredurl = 'https://' . $theregisteredurl;
             }
 
-            // if neither parsed successfully, that a no straight up
+            // If either fails to parse, it is not a match.
             $wwwrootbits = parse_url($thewwwroot);
             $registeredbits = parse_url($theregisteredurl);
             if (!$wwwrootbits || !$registeredbits) {
-                // this is not a match
                 continue;
             }
 
-            // get the subdomain widlcard address, ie *.a.b.c.d.com
+            // The wildcard subdomain address, for example *.example.com.
             $wildcardsubdomainwwwroot = '';
             if (array_key_exists('host', $wwwrootbits)) {
                 $wildcardparts = explode('.', $wwwrootbits['host']);
                 $wildcardparts[0] = '*';
                 $wildcardsubdomainwwwroot = implode('.', $wildcardparts);
             } else {
-                // this is not a match
                 continue;
             }
 
-            // match either the exact domain or the wildcard domain or fail
+            // Match either the exact domain or the wildcard domain.
             if (array_key_exists('host', $registeredbits)) {
-                // this will cover exact matches and path matches
                 if ($registeredbits['host'] === $wwwrootbits['host']) {
-                    // this is a match
                     return true;
-                    // this will cover subdomain matches
                 } else if (($registeredbits['host'] === $wildcardsubdomainwwwroot) && $wildcardok) {
-                    // yay we are registered!!!!
                     return true;
                 } else {
-                    // not a match
                     continue;
                 }
             } else {
-                // not a match
                 return false;
             }
         }
         return false;
     }
 
-    // check token and tokenobject(from cache)
-    // return error message or blank if its all ok
-    public static function fetch_token_error($token)
-    {
+    /**
+     * Check the token and what it gives access to.
+     *
+     * @param string $token
+     * @return string an error message, or an empty string if all is well
+     */
+    public static function fetch_token_error($token) {
         global $CFG;
 
-        // check token authenticated
+        // Check the token was issued.
         if (empty($token)) {
             $message = get_string(
                 'novalidcredentials',
@@ -286,18 +292,18 @@ class utils {
         $cache = \cache::make_from_params(\cache_store::MODE_APPLICATION, constants::M_COMPONENT, 'token');
         $tokenobject = $cache->get('recentpoodlltoken');
 
-        // we should not get here if there is no token, but lets gracefully die, [v unlikely]
+        // There should be a token object by now, but fail gracefully if not.
         if (!($tokenobject)) {
             $message = get_string('notokenincache', constants::M_COMPONENT);
             return $message;
         }
 
-        // We have an object but its no good, creds were wrong ..or something. [v unlikely]
+        // The token object is there but no good, so the credentials were wrong.
         if (!property_exists($tokenobject, 'token') || empty($tokenobject->token)) {
             $message = get_string('credentialsinvalid', constants::M_COMPONENT);
             return $message;
         }
-        // if we do not have subs.
+        // Check there is a subscription.
         if (!property_exists($tokenobject, 'subs')) {
             $message = get_string('nosubscriptions', constants::M_COMPONENT);
             return $message;
@@ -308,12 +314,16 @@ class utils {
             return $message;
         }
 
-        // just return empty if there is no error.
+        // An empty string means there is no error.
         return '';
     }
 
-    public static function get_region_options()
-    {
+    /**
+     * The AWS regions a Poodll account can use.
+     *
+     * @return array region => label
+     */
+    public static function get_region_options() {
         return [
             "useast1" => get_string("useast1", constants::M_COMPONENT),
             "tokyo" => get_string("tokyo", constants::M_COMPONENT),
@@ -332,24 +342,13 @@ class utils {
     }
 
 
-        /**
-     * array_key_last polyfill
+    /**
+     * Trim a value that may be null.
      *
-     * @param mixed $arr
-     * @return int|string|null
+     * @param string|null $str
+     * @return string
      */
-    public static function array_key_last($arr) {
-        if (function_exists('array_key_last')) {
-            return array_key_last($arr);
-        }
-        if (!empty($arr)) {
-            return key(array_slice($arr, -1, 1, true));
-        }
-        return null;
-    }
-
-    public static function super_trim($str)
-    {
+    public static function super_trim($str) {
         if ($str == null) {
             return '';
         } else {
@@ -392,28 +391,6 @@ class utils {
     }
 
     /**
-     * Has the converted recording arrived in the bucket yet?
-     *
-     * Until the conversion is finished the object does not exist and S3 answers 403 (AccessDenied).
-     *
-     * @param string $url a URL that passed is_poodll_media_url()
-     * @return bool
-     */
-    public static function is_media_ready($url) {
-        global $CFG;
-        require_once($CFG->libdir . '/filelib.php');
-
-        $curl = new \curl();
-        $curl->head($url, ['CURLOPT_TIMEOUT' => 15]);
-        $info = $curl->get_info();
-        if ($curl->get_errno() || empty($info['http_code']) || (int) $info['http_code'] !== 200) {
-            return false;
-        }
-        // A zero byte object is not a finished conversion.
-        return !isset($info['download_content_length']) || (int) $info['download_content_length'] !== 0;
-    }
-
-    /**
      * Create a system level repository instance for each mode that does not have one yet.
      *
      * Called when the repository type is enabled, and on upgrade from the image-only version.
@@ -450,16 +427,19 @@ class utils {
         }
 
         $defaults = [
-            constants::MODE_IMAGE => ['recorderskin' => '', 'timelimit' => 0],
-            constants::MODE_AUDIO => ['recorderskin' => constants::SKIN_FRESH, 'timelimit' => 0],
-            constants::MODE_VIDEO => ['recorderskin' => constants::SKIN_BMR, 'timelimit' => 0],
+            constants::MODE_IMAGE,
+            constants::MODE_AUDIO,
+            constants::MODE_VIDEO,
         ];
-        foreach ($defaults as $mode => $options) {
+        foreach ($defaults as $mode) {
             if (isset($existingmodes[$mode])) {
                 continue;
             }
-            $options['mode'] = $mode;
-            $options['name'] = get_string('instancename_' . $mode, constants::M_COMPONENT);
+            $options = [
+                'mode' => $mode,
+                'timelimit' => 0,
+                'name' => get_string('instancename_' . $mode, constants::M_COMPONENT),
+            ];
             \repository::static_function(
                 constants::M_SHORTNAME,
                 'create',

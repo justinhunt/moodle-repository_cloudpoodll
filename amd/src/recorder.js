@@ -14,48 +14,26 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Runs the Cloud Poodll recorder on the recorder page and hands the converted recording to the file picker.
+ * Runs the recorder on the recorder page and hands the converted recording to the file picker.
  *
- * The recorder uploads the recording to Cloud Poodll, which converts it to MP3/MP4. Once the converted
- * file exists, its URL is put in the file picker's search field and the search form is submitted. The
- * repository's search() then downloads the file into the draft area.
+ * The recorder page is in an iframe inside the file picker's search form. The recorder uploads the
+ * recording to Cloud Poodll and waits until it is converted to MP3/MP4. Then this module puts its URL
+ * in the file picker's search field and submits the search form, and the repository's search()
+ * downloads the file into the draft area.
  *
  * @module     repository_cloudpoodll/recorder
  * @copyright  2025 Justin Hunt <justin@poodll.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import CloudPoodll from 'repository_cloudpoodll/cloudpoodll';
-import Ajax from 'core/ajax';
-import Log from 'core/log';
+import {init as startRecorder} from 'repository_cloudpoodll/localrecorder/skin_123';
+import Notification from 'core/notification';
 import {getString} from 'core/str';
-
-const SELECTORS = {
-    status: '.repo-cp-recorder-status',
-    spinner: '.repo-cp-recorder-spinner',
-    message: '.repo-cp-recorder-message',
-};
-
-/**
- * Show a progress or error message under the recorder.
- *
- * @param {string} stringid lang string id
- * @param {boolean} busy show the spinner
- */
-const showStatus = async(stringid, busy) => {
-    const status = document.querySelector(SELECTORS.status);
-    if (!status) {
-        return;
-    }
-    status.querySelector(SELECTORS.message).textContent = await getString(stringid, 'repository_cloudpoodll');
-    status.querySelector(SELECTORS.spinner).hidden = !busy;
-    status.hidden = false;
-};
 
 /**
  * Put the recording URL in the file picker's search field and submit the search form.
  *
- * The recorder page is in an iframe inside that form, and on the same site, so it can reach it directly.
+ * The file picker's page is on the same site, so this page can reach it directly.
  *
  * @param {string} mediaurl
  * @returns {boolean} false if the file picker could not be found
@@ -78,72 +56,54 @@ const submitToFilePicker = (mediaurl) => {
 };
 
 /**
- * Ask the server, repeatedly, whether the converted recording exists yet.
+ * Make the iframe as tall as the recorder, which changes size as it is used.
  *
- * @param {object} opts page options
- * @param {string} mediaurl
+ * @param {HTMLElement} root the recorder
  */
-const waitForConversion = (opts, mediaurl) => {
-    const giveupat = Date.now() + opts.timeout * 1000;
-
-    const check = async() => {
-        let response;
-        try {
-            response = await Ajax.call([{
-                methodname: 'repository_cloudpoodll_check_media_ready',
-                args: {repositoryid: opts.repositoryid, contextid: opts.contextid, mediaurl: mediaurl},
-            }])[0];
-        } catch (error) {
-            // A failed check is not fatal, the next one may work.
-            Log.debug(error);
-            response = {ready: false, valid: true};
-        }
-
-        if (!response.valid) {
-            showStatus('recordingfailed', false);
-        } else if (response.ready) {
-            showStatus('recordingready', true);
-            if (!submitToFilePicker(mediaurl)) {
-                showStatus('recordingnofilepicker', false);
-            }
-        } else if (Date.now() > giveupat) {
-            showStatus('recordingtimeout', false);
-        } else {
-            setTimeout(check, opts.pollinterval * 1000);
-        }
-    };
-    check();
+const fitFrame = (root) => {
+    const frame = window.frameElement;
+    if (!frame || !window.ResizeObserver) {
+        return;
+    }
+    new ResizeObserver(() => {
+        const bottom = root.getBoundingClientRect().bottom + window.scrollY;
+        frame.style.height = Math.ceil(bottom + 8) + 'px';
+    }).observe(root);
 };
 
 /**
- * Load the recorder and listen for its events.
+ * Closing the file picker only hides it, so turn the microphone and camera off when that happens.
  *
- * @param {object} opts recorderid, repositoryid, contextid, timeout and pollinterval
+ * @param {object} recorder
  */
-export const init = (opts) => {
-    let converting = false;
-
-    CloudPoodll.theCallback = (evt) => {
-        switch (evt.type) {
-            case 'recording':
-                if (evt.action === 'started') {
-                    showStatus('recordingstarted', false);
-                }
-                break;
-            case 'awaitingprocessing':
-                // The upload is finished and the conversion has been queued.
-                if (!converting && evt.mediaurl) {
-                    converting = true;
-                    showStatus('recordingconverting', true);
-                    waitForConversion(opts, evt.mediaurl);
-                }
-                break;
-            case 'error':
-                Log.debug(evt.message);
-                showStatus('recordingfailed', false);
-                break;
+const watchHidden = (recorder) => {
+    const frame = window.frameElement;
+    if (!frame) {
+        return;
+    }
+    setInterval(() => {
+        const hidden = !frame.getClientRects().length || window.parent.getComputedStyle(frame).visibility === 'hidden';
+        if (hidden && recorder.recorder.stream) {
+            recorder.interrupt();
         }
-    };
-    CloudPoodll.createRecorder(opts.recorderid);
-    CloudPoodll.initEvents();
+    }, 1000);
+};
+
+/**
+ * Start the recorder.
+ *
+ * @param {object} config the local recorder's settings
+ */
+export const init = async(config) => {
+    const root = document.getElementById(config.rootid);
+    root.addEventListener('localrecorder', async(e) => {
+        if (e.detail.type === 'ready' && !submitToFilePicker(e.detail.mediaurl)) {
+            Notification.alert('', await getString('recordingnofilepicker', 'repository_cloudpoodll'));
+        }
+    });
+    fitFrame(root);
+    const recorder = await startRecorder(config);
+    if (recorder) {
+        watchHidden(recorder);
+    }
 };

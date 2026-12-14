@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * The Cloud Poodll audio/video recorder, shown in an iframe inside the file picker.
+ * The audio/video recorder, shown in an iframe inside the file picker.
  *
  * @package    repository_cloudpoodll
  * @copyright  2025 Justin Hunt <justin@poodll.com>
@@ -58,14 +58,9 @@ echo $OUTPUT->header();
 if ($tokenerror !== '') {
     echo $OUTPUT->notification($tokenerror, 'warning');
 } else {
-    $recorder = $repository->get_recorder();
-    echo $OUTPUT->render_from_template('repository_cloudpoodll/recorder', $recorder->get_recorder_context($token));
-    $PAGE->requires->js_call_amd('repository_cloudpoodll/recorder', 'init', [[
-        'recorderid' => constants::ID_RECORDER,
-        'repositoryid' => $repoid,
-        'contextid' => $contextid,
-        'timeout' => constants::CONVERSION_TIMEOUT,
-        'pollinterval' => constants::CONVERSION_POLLINTERVAL,
-    ]]);
+    $rootid = html_writer::random_id('plr');
+    echo html_writer::div('', 'plr-root', ['id' => $rootid]);
+    $config = $repository->get_recorder()->get_recorder_config($rootid, $repoid, $contextid);
+    $PAGE->requires->js_call_amd('repository_cloudpoodll/recorder', 'init', [$config]);
 }
 echo $OUTPUT->footer();

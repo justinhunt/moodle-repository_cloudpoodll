@@ -30,9 +30,6 @@ class recorder {
     /** @var string audio or video */
     protected $mode;
 
-    /** @var string recorder skin */
-    protected $skin;
-
     /** @var int recording time limit in seconds, 0 for none */
     protected $timelimit;
 
@@ -40,101 +37,36 @@ class recorder {
      * Constructor.
      *
      * @param string $mode constants::MODE_AUDIO or constants::MODE_VIDEO
-     * @param string $skin recorder skin
      * @param int $timelimit time limit in seconds
      */
-    public function __construct($mode, $skin = '', $timelimit = 0) {
+    public function __construct($mode, $timelimit = 0) {
         $this->mode = $mode === constants::MODE_VIDEO ? constants::MODE_VIDEO : constants::MODE_AUDIO;
-        $skins = self::get_skin_options($this->mode);
-        $this->skin = array_key_exists($skin, $skins) ? $skin : array_key_first($skins);
         $this->timelimit = (int) $timelimit;
     }
 
     /**
-     * The recorder skins that suit a mode.
+     * The settings of the local recorder, for the JavaScript on the recorder page.
      *
-     * @param string $mode
-     * @return array skin => label
-     */
-    public static function get_skin_options($mode) {
-        $skins = [
-            constants::SKIN_FRESH => get_string('skinfresh', constants::M_COMPONENT),
-            constants::SKIN_PLAIN => get_string('skinplain', constants::M_COMPONENT),
-            constants::SKIN_BMR => get_string('skinbmr', constants::M_COMPONENT),
-            constants::SKIN_123 => get_string('skin123', constants::M_COMPONENT),
-            constants::SKIN_ONCE => get_string('skinonce', constants::M_COMPONENT),
-        ];
-        if ($mode === constants::MODE_VIDEO) {
-            // Fresh is an audio only skin, screen recording is video only.
-            unset($skins[constants::SKIN_FRESH]);
-            $skins = [constants::SKIN_BMR => $skins[constants::SKIN_BMR]] + $skins;
-            $skins[constants::SKIN_SCREEN] = get_string('skinscreen', constants::M_COMPONENT);
-        }
-        return $skins;
-    }
-
-    /**
-     * The size of the recorder iframe for the current mode and skin.
-     *
-     * @return array [width, height]
-     */
-    public function get_dimensions() {
-        if ($this->mode === constants::MODE_AUDIO) {
-            switch ($this->skin) {
-                case constants::SKIN_FRESH:
-                    return [400, 300];
-                case constants::SKIN_PLAIN:
-                    return [360, 190];
-                default:
-                    return [360, 240];
-            }
-        }
-        switch ($this->skin) {
-            case constants::SKIN_BMR:
-                return [360, 450];
-            case constants::SKIN_123:
-                return [450, 550];
-            case constants::SKIN_ONCE:
-            case constants::SKIN_SCREEN:
-                return [350, 290];
-            default:
-                return [360, 410];
-        }
-    }
-
-    /**
-     * The template context for the Cloud Poodll recorder container.
-     *
-     * @param string $token Cloud Poodll token
+     * @param string $rootid id of the element to put the recorder in
+     * @param int $repositoryid repository instance id
+     * @param int $contextid context the file picker was opened in
      * @return array
      */
-    public function get_recorder_context($token) {
-        global $CFG, $USER;
-
-        [$width, $height] = $this->get_dimensions();
-        $hints = base64_encode(json_encode(['encoder' => 'auto']));
-
+    public function get_recorder_config($rootid, $repositoryid, $contextid) {
         return [
-            'recid' => constants::ID_RECORDER,
-            'dataid' => 'therecorder',
-            'parent' => $CFG->wwwroot,
-            'localloader' => '/repository/cloudpoodll/poodlllocalloader.php',
-            'cloudpoodllurl' => utils::get_cloud_poodll_server(),
-            'media' => $this->mode,
-            'appid' => constants::M_COMPONENT,
-            'owner' => hash('md5', $USER->username),
-            'type' => $this->skin,
-            'width' => $width,
-            'height' => $height,
+            'rootid' => $rootid,
+            'component' => constants::M_COMPONENT,
+            'wsfunction' => constants::M_COMPONENT . '_fetch_upload_details',
+            'wsargs' => ['repositoryid' => (int) $repositoryid, 'contextid' => (int) $contextid],
+            'mediatype' => $this->mode,
             'timelimit' => $this->timelimit,
-            'transcode' => 1,
-            'transcribe' => 0,
-            'subtitle' => 0,
-            'language' => 'en-US',
-            'expiredays' => constants::RECORDING_EXPIREDAYS,
-            'region' => get_config(constants::M_SHORTNAME, 'awsregion') ?: 'useast1',
-            'hints' => $hints,
-            'token' => $token,
+            'allowpause' => true,
+            'allowupload' => true,
+            // The user checks the recording before it is uploaded.
+            'asktouse' => true,
+            'noaudiofilters' => false,
+            // The file picker needs the converted file itself, not just its URL.
+            'waitforfile' => true,
         ];
     }
 
