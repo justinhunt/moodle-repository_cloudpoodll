@@ -15,14 +15,12 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * A token refreshing helper for Wordcards
- *
+ * A token refreshing helper for Cloud Poodll
  *
  * @package    repository_cloudpoodll
  * @copyright  Justin Hunt (justin@poodll.com)
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-
 
 require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
 
