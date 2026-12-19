@@ -1,0 +1,30 @@
+# camp listing manifest — the descriptive content for this plugin's page on
+# camp-registry.org. Edit and commit as normal; camp ingests and hash-pins it
+# at each tagged release. Schema: https://camp-registry.org/schema/listing.schema.json
+name: Cloud Poodll Repository
+summary: Record audio and video, and generate or edit images with AI, from Moodle's file picker.
+description: |
+  Adds Cloud Poodll repositories to the Moodle file picker, so they are available from the HTML
+  editor and from every file manager.
+
+  * **Audio and video recording.** Record in the browser, or upload a file instead. The recording
+    is converted to MP3 or MP4 and saved in Moodle as a normal file.
+  * **Image generation.** Make an image from a text prompt.
+  * **Image editing.** Change an existing image with a text prompt.
+
+  Images can be made with a Moodle AI provider (such as OpenAI or Gemini) or with Cloud Poodll.
+  Recordings are uploaded to Cloud Poodll, converted there and then downloaded into Moodle. The
+  cloud copy is deleted after one day.
+
+  **Requires a Poodll subscription for recording.** Recording, and image work done through Cloud
+  Poodll, needs an API user and secret from https://poodll.com. A free trial is available.
+  Moodle 4.5 to 5.3.
+labels:
+  - paid-service
+  - external-account
+  - commercial-support-available
+category: repository
+links:
+  docs: https://support.poodll.com
+  issues: https://github.com/justinhunt/moodle-repository_cloudpoodll/issues
+  changelog: https://github.com/justinhunt/moodle-repository_cloudpoodll/blob/master/CHANGES.txt
